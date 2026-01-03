@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Clock & Timer</title>
+    <script src="assets/js/tailwindcss.js"></script>
+    <script src="assets/js/translations.js"></script>
+    <style>
+        @font-face {
+            font-family: 'Space Mono';
+            src: url('assets/fonts/SpaceMono-Regular.woff2') format('woff2');
+            font-weight: 400;
+            font-style: normal;
+        }
+
+        @font-face {
+            font-family: 'Space Mono';
+            src: url('assets/fonts/SpaceMono-Bold.woff2') format('woff2');
+            font-weight: 700;
+            font-style: normal;
+        }
+
+        :root {
+            --bg-color: #0a0a0a;
+            --accent-color: #ffffff;
+            --text-color: #ffffff;
+            --font-main: 'Space Mono', monospace;
+        }
+
+        * {
+            font-family: var(--font-main);
+        }
+
+        body {
+            background: var(--bg-color);
+            color: var(--text-color);
+            -webkit-app-region: drag;
+            user-select: none;
+            overflow: hidden;
+            /* Required for 300px height */
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Interactive elements SHOULD NOT be draggable */
+        button,
+        input,
+        select,
+        .no-drag {
+            -webkit-app-region: no-drag;
+        }
+
+        .alert-red {
+            background-color: #7f1d1d !important;
+            /* dark red-900 */
+            transition: background-color 0.5s ease;
+        }
+
+        /* Input numérico limpio */
+        input[type=number]::-webkit-outer-spin-button,
+        input[type=number]::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        /* Tabs */
+        .tab-active {
+            border-bottom: 2px solid #fff;
+            color: white;
+        }
+
+        .tab-inactive {
+            color: #52525b;
+        }
+
+        /* zinc-600 */
+
+        /* Window Controls */
+        .window-control:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+
+        .window-control.close:hover {
+            background: #e81123;
+        }
+
+        #saveConfigBtn:hover {
+            background: #f4f4f5 !important;
+            transform: translateY(-1px);
+        }
+
+        #saveConfigBtn:active {
+            transform: translateY(0);
+        }
+    </style>
+</head>
+
+<body class="text-white p-3">
+
+    <!-- Header: Tabs (Left) + Window Controls (Right) -->
+    <div class="flex justify-between items-start h-8 shrink-0 mb-1">
+        <div class="flex gap-4 pl-2">
+            <button id="clockTab" data-i18n="clock"
+                class="pb-1 text-[10px] tracking-widest font-bold tab-active">CLOCK</button>
+            <button id="timerTab" data-i18n="timer"
+                class="pb-1 text-[10px] tracking-widest font-bold tab-inactive">TIMER</button>
+            <button id="alarmTab" data-i18n="alarm"
+                class="pb-1 text-[10px] tracking-widest font-bold tab-inactive">ALARM</button>
+            <button id="configTab" data-i18n="config"
+                class="pb-1 text-[10px] tracking-widest font-bold tab-inactive uppercase">CONFIG</button>
+        </div>
+
+        <!-- Custom window controls -->
+        <div class="window-controls flex -mt-3 -mr-3">
+            <!-- Minimize -->
+            <button class="window-control w-10 h-8 flex items-center justify-center text-zinc-500"
+                onclick="window.electronAPI.minimizeWindow()">
+                <svg width="10" height="1" viewBox="0 0 10 1">
+                    <rect width="10" height="1" fill="currentColor" />
+                </svg>
+            </button>
+            <!-- Maximize -->
+            <button class="window-control w-10 h-8 flex items-center justify-center text-zinc-500"
+                onclick="window.electronAPI.maximizeWindow()">
+                <svg width="10" height="10" viewBox="0 0 10 10">
+                    <rect x="1" y="1" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.2" />
+                </svg>
+            </button>
+            <!-- Close -->
+            <button class="window-control close w-10 h-8 flex items-center justify-center text-zinc-500"
+                onclick="window.electronAPI.closeWindow()">
+                <svg width="10" height="10" viewBox="0 0 10 10">
+                    <path d="M1,1 L9,9 M9,1 L1,9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Content Area (Flex Grow to fill rest of 300px) -->
+    <div class="flex-1 relative w-full h-full overflow-hidden">
+
+        <!-- CLOCK VIEW (Centered) -->
+        <div id="clockView" class="flex flex-col items-center justify-center h-full pb-4">
+            <div class="flex items-center">
+                <div id="currentTime" class="text-7xl font-bold leading-none tracking-tighter transition-colors">
+                    00:00:00</div>
+                <div id="clockIndicator" class="hidden flex flex-col items-center ml-4 mt-2">
+                    <svg viewBox="0 0 512 512" class="w-5 h-5 animate-bounce opacity-80"
+                        style="fill: var(--accent-color);">
+                        <path
+                            d="M254.125 26.188c-17.377-.003-31.66 14.28-31.656 31.656 0 7.617 2.733 14.64 7.28 20.125-10.79 3.876-19.043 10.963-26.906 22.06-13.057 18.43-23.687 49.03-35.406 92.782-10.257 38.29-24.345 57.012-34.657 70.563-10.31 13.55-16.252 20.325-16.25 42.688.002 3.5 1.975 7.314 8.44 12.03 6.463 4.717 16.877 9.383 29.905 13.188 26.055 7.612 62.442 11.962 100.25 11.97 19.384.004 38.368-1.15 55.78-3.28v.124c12.13-1.043 33.332-3.898 51.345-10.28 5.795-2.055 11.28-4.422 16.125-7.533 2.612-1.376 4.947-2.747 6.875-4.155 6.458-4.714 8.438-8.523 8.438-12.03-.004-22.363-5.935-29.135-16.25-42.69-10.316-13.553-24.42-32.27-34.688-70.56-11.732-43.757-22.343-74.35-35.406-92.782-8.225-11.607-16.895-18.836-28.438-22.594 4.31-5.41 6.908-12.24 6.906-19.626-.002-17.377-14.31-31.654-31.687-31.657zm0 18.687c7.278 0 13 5.694 13 12.97 0 7.272-5.722 12.97-13 12.968-7.278-.002-12.968-5.696-12.97-12.97 0-7.273 5.693-12.97 12.97-12.968zm9.22 43.22c34.616 10.188 49.56 64.686 58.124 101.56 14.99 64.56 45.652 82.98 53.03 111.25-.327.633-1.002 1.286-2.094 2.408-2.665 2.74-8.816 6.216-16.406 8.906-7.366 2.61-16 4.614-24.188 6.124-1.73-38.024-33.765-53.55-33.25-107.47.603-63.043-17.19-103.352-39.5-121.78a30.993 30.993 0 0 0 4.282-1zm-206.876 91.28C23.546 223.947 11.19 289.253 28.874 355.25c18.208 67.957 63.562 118.994 116.313 140.03-38.592-30.418-72.26-83.223-89.75-148.5-16.674-62.228-14.924-122.366 1.03-167.405zm399.436 0c15.955 45.04 17.705 105.177 1.03 167.406-17.49 65.277-51.157 118.082-89.748 148.5 52.75-21.036 98.135-72.073 116.343-140.03 17.686-65.997 5.298-131.303-27.624-175.875zM105.687 210.28c-29.71 34.43-42.433 83.74-29.343 132.595 13.478 50.306 50.845 87.082 95.5 101.156-32.19-21.55-59.46-60.02-72.406-108.342-12.344-46.066-8.896-91.175 6.25-125.407zm301.032 0c15.144 34.233 18.56 79.342 6.217 125.407-12.947 48.322-40.185 86.793-72.375 108.344 44.655-14.073 81.99-50.85 95.47-101.155 13.09-48.856.396-98.166-29.313-132.594zM146.53 348.25c1.218 12.736 11.944 22.686 25 22.688a25.117 25.117 0 0 0 21.94-12.844c-15.986-2.11-30.823-5.08-43.814-8.875-1.06-.31-2.09-.65-3.125-.97z" />
+                    </svg>
+                    <span class="text-[7px] font-bold tracking-[0.3em] mt-1 uppercase clock-indicator-label"
+                        style="color: var(--accent-color);" data-i18n="timer">TIMER</span>
+                </div>
+            </div>
+            <div id="currentDate" class="text-zinc-500 text-xs tracking-[0.2em] mt-2" data-i18n="loading">LOADING...
+            </div>
+            <button id="stopClockBtn" data-i18n="stop"
+                class="hidden mt-4 bg-white text-black text-[10px] font-bold py-2 px-6 tracking-widest hover:bg-zinc-200 rounded transition-colors animate-pulse">STOP</button>
+        </div>
+
+        <!-- TIMER VIEW (2-column Grid) -->
+        <div id="timerView" class="hidden h-full grid grid-cols-2 gap-4 pb-1">
+
+            <!-- LEFT Column: Visualization -->
+            <div class="flex flex-col justify-center items-center bg-zinc-900/30 rounded-lg p-2 border border-zinc-800">
+                <div class="flex-1 flex items-center justify-center">
+                    <div id="timerDisplay" class="text-6xl font-bold tracking-tight">00:00</div>
+                    <div id="timerIndicator" class="hidden flex items-center gap-2 mb-2">
+                        <svg viewBox="0 0 512 512" class="w-2.5 h-2.5 opacity-80" style="fill: var(--accent-color);">
+                            <path
+                                d="M254.125 26.188c-17.377-.003-31.66 14.28-31.656 31.656 0 7.617 2.733 14.64 7.28 20.125-10.79 3.876-19.043 10.963-26.906 22.06-13.057 18.43-23.687 49.03-35.406 92.782-10.257 38.29-24.345 57.012-34.657 70.563-10.31 13.55-16.252 20.325-16.25 42.688.002 3.5 1.975 7.314 8.44 12.03 6.463 4.717 16.877 9.383 29.905 13.188 26.055 7.612 62.442 11.962 100.25 11.97 19.384.004 38.368-1.15 55.78-3.28v.124c12.13-1.043 33.332-3.898 51.345-10.28 5.795-2.055 11.28-4.422 16.125-7.533 2.612-1.376 4.947-2.747 6.875-4.155 6.458-4.714 8.438-8.523 8.438-12.03-.004-22.363-5.935-29.135-16.25-42.69-10.316-13.553-24.42-32.27-34.688-70.56-11.732-43.757-22.343-74.35-35.406-92.782-8.225-11.607-16.895-18.836-28.438-22.594 4.31-5.41 6.908-12.24 6.906-19.626-.002-17.377-14.31-31.654-31.687-31.657zm0 18.687c7.278 0 13 5.694 13 12.97 0 7.272-5.722 12.97-13 12.968-7.278-.002-12.968-5.696-12.97-12.97 0-7.273 5.693-12.97 12.97-12.968zm9.22 43.22c34.616 10.188 49.56 64.686 58.124 101.56 14.99 64.56 45.652 82.98 53.03 111.25-.327.633-1.002 1.286-2.094 2.408-2.665 2.74-8.816 6.216-16.406 8.906-7.366 2.61-16 4.614-24.188 6.124-1.73-38.024-33.765-53.55-33.25-107.47.603-63.043-17.19-103.352-39.5-121.78a30.993 30.993 0 0 0 4.282-1zm-206.876 91.28C23.546 223.947 11.19 289.253 28.874 355.25c18.208 67.957 63.562 118.994 116.313 140.03-38.592-30.418-72.26-83.223-89.75-148.5-16.674-62.228-14.924-122.366 1.03-167.405zm399.436 0c15.955 45.04 17.705 105.177 1.03 167.406-17.49 65.277-51.157 118.082-89.748 148.5 52.75-21.036 98.135-72.073 116.343-140.03 17.686-65.997 5.298-131.303-27.624-175.875zM105.687 210.28c-29.71 34.43-42.433 83.74-29.343 132.595 13.478 50.306 50.845 87.082 95.5 101.156-32.19-21.55-59.46-60.02-72.406-108.342-12.344-46.066-8.896-91.175 6.25-125.407zm301.032 0c15.144 34.233 18.56 79.342 6.217 125.407-12.947 48.322-40.185 86.793-72.375 108.344 44.655-14.073 81.99-50.85 95.47-101.155 13.09-48.856.396-98.166-29.313-132.594zM146.53 348.25c1.218 12.736 11.944 22.686 25 22.688a25.117 25.117 0 0 0 21.94-12.844c-15.986-2.11-30.823-5.08-43.814-8.875-1.06-.31-2.09-.65-3.125-.97z" />
+                        </svg>
+                        <span class="text-[7px] font-bold tracking-[0.2em] uppercase"
+                            style="color: var(--accent-color);" data-i18n="timer">TIMER</span>
+                    </div>
+                </div>
+                <!-- Progress Bar -->
+                <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden mt-2 mb-1">
+                    <div id="progressBar" class="h-full bg-white w-0 transition-all duration-300"></div>
+                </div>
+                <div class="text-[9px] text-zinc-600 uppercase tracking-widest w-full text-center"><span
+                        data-i18n="status">Status</span>: <span id="statusText" data-i18n="ready">Ready</span>
+                </div>
+            </div>
+
+            <!-- RIGHT Column: Controls -->
+            <div class="flex flex-col justify-between h-full">
+                <!-- Main Inputs & Buttons -->
+                <div class="flex gap-2 h-10">
+                    <!-- Compact inputs -->
+                    <div id="timerInput" class="flex gap-1 w-24 shrink-0">
+                        <input type="number" id="minutesInput" value="5"
+                            class="w-full bg-zinc-900 text-center text-lg rounded border border-zinc-800 focus:border-white focus:outline-none placeholder-zinc-700"
+                            placeholder="00">
+                        <input type="number" id="secondsInput" value="0"
+                            class="w-full bg-zinc-900 text-center text-lg rounded border border-zinc-800 focus:border-white focus:outline-none placeholder-zinc-700"
+                            placeholder="00">
+                    </div>
+                    <!-- Buttons -->
+                    <button id="startBtn" data-i18n="start"
+                        class="flex-1 bg-white text-black text-[10px] font-bold tracking-widest hover:bg-zinc-200 rounded transition-colors">START</button>
+                    <button id="pauseBtn" data-i18n="pause"
+                        class="hidden flex-1 bg-white text-black text-[10px] font-bold tracking-widest hover:bg-zinc-200 rounded transition-colors">PAUSE</button>
+                    <button id="resetBtn" data-i18n="reset"
+                        class="w-10 border border-zinc-700 text-[10px] hover:border-white rounded transition-colors">R</button>
+                    <button id="stopAlarmBtn" data-i18n="stop"
+                        class="hidden flex-1 bg-red-600 text-white text-[10px] font-bold tracking-widest hover:bg-red-500 rounded animate-pulse">STOP</button>
+                </div>
+
+                <!-- Sound Selection -->
+                <div class="flex items-center gap-2 mt-1">
+                    <span class="text-[9px] text-zinc-600 tracking-widest" data-i18n="snd">SND</span>
+                    <select id="soundMode"
+                        class="flex-1 bg-zinc-950 text-[10px] border border-zinc-800 rounded py-1 px-2 focus:border-white outline-none">
+                        <option value="beep" data-i18n="beep">Beep</option>
+                        <option value="chime" data-i18n="chime">Chime</option>
+                        <option value="digital" data-i18n="digital">Digital</option>
+                        <option value="gentle" data-i18n="gentle">Gentle</option>
+                        <option value="urgent" data-i18n="urgent">Urgent</option>
+                    </select>
+                    <button
+                        class="text-[9px] text-zinc-500 hover:text-zinc-300 uppercase tracking-widest px-1 no-drag decoration-dotted underline underline-offset-2"
+                        onclick="document.getElementById('mp3Upload').click()">+ Upload</button>
+                    <button id="previewBtn"
+                        class="text-[9px] border border-zinc-800 px-2 py-1 rounded hover:bg-zinc-800">♪</button>
+                </div>
+                <!-- Sound List Timer -->
+                <div id="soundListTimer"
+                    class="flex flex-col gap-1 mt-1 max-h-16 overflow-y-auto no-drag border-t border-zinc-800 pt-1 empty:hidden">
+                </div>
+
+                <!-- Timer Presets -->
+                <div class="grid grid-cols-3 gap-1.5 mt-auto">
+                    <button class="preset-btn bg-zinc-900 border border-zinc-800 text-[9px] py-1.5 rounded"
+                        data-time="180">3m</button>
+                    <button class="preset-btn bg-zinc-900 border border-zinc-800 text-[9px] py-1.5 rounded"
+                        data-time="300">5m</button>
+                    <button class="preset-btn bg-zinc-900 border border-zinc-800 text-[9px] py-1.5 rounded"
+                        data-time="600">10m</button>
+                    <button class="preset-btn bg-zinc-900 border border-zinc-800 text-[9px] py-1.5 rounded"
+                        data-time="900">15m</button>
+                    <button class="preset-btn bg-zinc-900 border border-zinc-800 text-[9px] py-1.5 rounded"
+                        data-time="1500">25m</button>
+                    <button class="preset-btn bg-zinc-900 border border-zinc-800 text-[9px] py-1.5 rounded"
+                        data-time="2700">45m</button>
+                </div>
+            </div>
+        </div>
+        <!-- ALARM VIEW (Two-column layout matching Timer) -->
+        <div id="alarmView" class="hidden h-full grid grid-cols-2 gap-4 pb-1">
+
+            <!-- LEFT Column: Clock & Status -->
+            <div class="flex flex-col justify-center items-center bg-zinc-900/30 rounded-lg p-2 border border-zinc-800">
+                <div class="flex-1 flex flex-col items-center justify-center">
+                    <div class="flex items-center gap-2 mb-2">
+                        <input type="number" id="alarmHours" value="12" min="0" max="23"
+                            class="w-14 h-10 bg-zinc-900 text-center text-2xl font-bold rounded border border-zinc-800 focus:border-white focus:outline-none">
+                        <span class="text-xl font-bold opacity-50">:</span>
+                        <input type="number" id="alarmMinutes" value="00" min="0" max="59"
+                            class="w-14 h-10 bg-zinc-900 text-center text-2xl font-bold rounded border border-zinc-800 focus:border-white focus:outline-none">
+                    </div>
+                    <!-- Indicator below time -->
+                    <div id="alarmIndicator" class="hidden flex items-center gap-2 mb-2">
+                        <svg viewBox="0 0 512 512" class="w-2.5 h-2.5 opacity-80" style="fill: var(--accent-color);">
+                            <path
+                                d="M254.125 26.188c-17.377-.003-31.66 14.28-31.656 31.656 0 7.617 2.733 14.64 7.28 20.125-10.79 3.876-19.043 10.963-26.906 22.06-13.057 18.43-23.687 49.03-35.406 92.782-10.257 38.29-24.345 57.012-34.657 70.563-10.31 13.55-16.252 20.325-16.25 42.688.002 3.5 1.975 7.314 8.44 12.03 6.463 4.717 16.877 9.383 29.905 13.188 26.055 7.612 62.442 11.962 100.25 11.97 19.384.004 38.368-1.15 55.78-3.28v.124c12.13-1.043 33.332-3.898 51.345-10.28 5.795-2.055 11.28-4.422 16.125-7.533 2.612-1.376 4.947-2.747 6.875-4.155 6.458-4.714 8.438-8.523 8.438-12.03-.004-22.363-5.935-29.135-16.25-42.69-10.316-13.553-24.42-32.27-34.688-70.56-11.732-43.757-22.343-74.35-35.406-92.782-8.225-11.607-16.895-18.836-28.438-22.594 4.31-5.41 6.908-12.24 6.906-19.626-.002-17.377-14.31-31.654-31.687-31.657zm0 18.687c7.278 0 13 5.694 13 12.97 0 7.272-5.722 12.97-13 12.968-7.278-.002-12.968-5.696-12.97-12.97 0-7.273 5.693-12.97 12.97-12.968zm9.22 43.22c34.616 10.188 49.56 64.686 58.124 101.56 14.99 64.56 45.652 82.98 53.03 111.25-.327.633-1.002 1.286-2.094 2.408-2.665 2.74-8.816 6.216-16.406 8.906-7.366 2.61-16 4.614-24.188 6.124-1.73-38.024-33.765-53.55-33.25-107.47.603-63.043-17.19-103.352-39.5-121.78a30.993 30.993 0 0 0 4.282-1zm-206.876 91.28C23.546 223.947 11.19 289.253 28.874 355.25c18.208 67.957 63.562 118.994 116.313 140.03-38.592-30.418-72.26-83.223-89.75-148.5-16.674-62.228-14.924-122.366 1.03-167.405zm399.436 0c15.955 45.04 17.705 105.177 1.03 167.406-17.49 65.277-51.157 118.082-89.748 148.5 52.75-21.036 98.135-72.073 116.343-140.03 17.686-65.997 5.298-131.303-27.624-175.875zM105.687 210.28c-29.71 34.43-42.433 83.74-29.343 132.595 13.478 50.306 50.845 87.082 95.5 101.156-32.19-21.55-59.46-60.02-72.406-108.342-12.344-46.066-8.896-91.175 6.25-125.407zm301.032 0c15.144 34.233 18.56 79.342 6.217 125.407-12.947 48.322-40.185 86.793-72.375 108.344 44.655-14.073 81.99-50.85 95.47-101.155 13.09-48.856.396-98.166-29.313-132.594zM146.53 348.25c1.218 12.736 11.944 22.686 25 22.688a25.117 25.117 0 0 0 21.94-12.844c-15.986-2.11-30.823-5.08-43.814-8.875-1.06-.31-2.09-.65-3.125-.97z" />
+                        </svg>
+                        <span class="text-[7px] font-bold tracking-[0.2em] uppercase"
+                            style="color: var(--accent-color);" data-i18n="alarm">ALARM</span>
+                    </div>
+                </div>
+                <div id="alarmStatus" data-i18n="no_active_alarm"
+                    class="text-[9px] text-zinc-600 uppercase tracking-widest w-full text-center">No active alarm</div>
+            </div>
+
+            <!-- RIGHT Column: Controls -->
+            <div class="flex flex-col justify-between h-full">
+                <!-- Main Buttons -->
+                <div class="flex gap-2 h-10">
+                    <button id="setAlarmBtn" data-i18n="set"
+                        class="flex-1 bg-white text-black text-[10px] font-bold tracking-widest hover:bg-zinc-200 rounded transition-colors">SET</button>
+                    <button id="clearAlarmBtn" data-i18n="clear"
+                        class="flex-1 border border-zinc-700 text-[10px] font-bold tracking-widest hover:border-white rounded transition-colors">CLEAR</button>
+                    <button id="stopAlarmTabBtn" data-i18n="stop"
+                        class="hidden flex-1 bg-red-600 text-white text-[10px] font-bold tracking-widest hover:bg-red-500 rounded animate-pulse">STOP</button>
+                </div>
+
+                <!-- Sound Selection -->
+                <div class="flex items-center gap-2 mt-1">
+                    <span class="text-[9px] text-zinc-600 tracking-widest" data-i18n="snd">SND</span>
+                    <select id="alarmSoundMode"
+                        class="flex-1 bg-zinc-950 text-[10px] border border-zinc-800 rounded py-1 px-2 focus:border-white outline-none">
+                        <option value="beep" data-i18n="beep">Beep</option>
+                        <option value="chime" data-i18n="chime">Chime</option>
+                        <option value="digital" data-i18n="digital">Digital</option>
+                        <option value="gentle" data-i18n="gentle">Gentle</option>
+                        <option value="urgent" data-i18n="urgent">Urgent</option>
+                    </select>
+                    <button
+                        class="text-[9px] text-zinc-500 hover:text-zinc-300 uppercase tracking-widest px-1 no-drag decoration-dotted underline underline-offset-2"
+                        onclick="document.getElementById('mp3Upload').click()">+ Upload</button>
+                    <button id="alarmPreviewBtn"
+                        class="text-[9px] border border-zinc-800 px-2 py-1 rounded hover:bg-zinc-800">♪</button>
+                </div>
+                <!-- Sound List Alarm -->
+                <div id="soundListAlarm"
+                    class="flex flex-col gap-1 mt-1 max-h-16 overflow-y-auto no-drag border-t border-zinc-800 pt-1 empty:hidden">
+                </div>
+
+                <!-- Alarm Presets -->
+                <div class="grid grid-cols-2 gap-1.5 mt-auto">
+                    <button class="alarm-preset bg-zinc-900 border border-zinc-800 text-[9px] py-1.5 rounded"
+                        data-h="07" data-m="00">07:00</button>
+                    <button class="alarm-preset bg-zinc-900 border border-zinc-800 text-[9px] py-1.5 rounded"
+                        data-h="08" data-m="30">08:30</button>
+                    <button class="alarm-preset bg-zinc-900 border border-zinc-800 text-[9px] py-1.5 rounded"
+                        data-h="12" data-m="00">12:00</button>
+                    <button class="alarm-preset bg-zinc-900 border border-zinc-800 text-[9px] py-1.5 rounded"
+                        data-h="18" data-m="00">18:00</button>
+                </div>
+            </div>
+        </div>
+        <!-- CONFIG VIEW -->
+        <div id="configView" class="hidden h-full flex flex-col gap-3 pb-2 pt-1 px-1">
+            <div class="grid grid-cols-2 gap-4 flex-1">
+                <!-- Left: Language & Colors -->
+                <div class="flex flex-col gap-3">
+                    <div class="flex flex-col gap-1">
+                        <label class="text-[9px] text-zinc-500 uppercase tracking-widest"
+                            data-i18n="language">Language</label>
+                        <select id="langSelect"
+                            class="bg-zinc-900 border border-zinc-800 text-[10px] rounded py-1 px-2 focus:border-white outline-none no-drag">
+                            <option value="en">English</option>
+                            <option value="es">Español</option>
+                            <option value="fr">Français</option>
+                            <option value="de">Deutsch</option>
+                            <option value="it">Italiano</option>
+                            <option value="pt">Português</option>
+                            <option value="el">Ελληνικά</option>
+                            <option value="zh">中文</option>
+                            <option value="ja">日本語</option>
+                            <option value="ca">Català</option>
+                            <option value="gl">Galego</option>
+                            <option value="eu">Euskara</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-col gap-1">
+                        <label class="text-[9px] text-zinc-500 uppercase tracking-widest" data-i18n="colors">Theme
+                            Colors</label>
+                        <div class="grid grid-cols-3 gap-2 mt-0.5">
+                            <div class="flex flex-col items-center gap-1">
+                                <input type="color" id="bgColorPicker" value="#0a0a0a"
+                                    class="w-8 h-8 rounded cursor-pointer border-none bg-transparent">
+                                <span class="text-[7px] text-zinc-600 uppercase" data-i18n="background">BG</span>
+                            </div>
+                            <div class="flex flex-col items-center gap-1">
+                                <input type="color" id="textColorPicker" value="#ffffff"
+                                    class="w-8 h-8 rounded cursor-pointer border-none bg-transparent">
+                                <span class="text-[7px] text-zinc-600 uppercase" data-i18n="textColor">Text</span>
+                            </div>
+                            <div class="flex flex-col items-center gap-1">
+                                <input type="color" id="accentColorPicker" value="#ffffff"
+                                    class="w-8 h-8 rounded cursor-pointer border-none bg-transparent">
+                                <span class="text-[7px] text-zinc-600 uppercase" data-i18n="accent">Accent</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Audio & Font -->
+                <div class="flex flex-col gap-3">
+
+                    <div class="flex flex-col gap-1">
+                        <label class="text-[9px] text-zinc-500 uppercase tracking-widest" data-i18n="timeFormat">Time
+                            Format</label>
+                        <select id="timeFormatSelect"
+                            class="bg-zinc-900 border border-zinc-800 text-[10px] rounded py-1 px-2 focus:border-white outline-none no-drag">
+                            <option value="24" data-i18n="mode24h">24h Mode</option>
+                            <option value="12" data-i18n="mode12h">12h (AM/PM)</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-col gap-1">
+                        <label class="text-[9px] text-zinc-500 uppercase tracking-widest" data-i18n="font">Font</label>
+                        <div class="flex flex-col gap-1">
+                            <select id="fontSelect"
+                                class="bg-zinc-900 border border-zinc-800 text-[10px] rounded py-1 px-2 focus:border-white outline-none no-drag">
+                                <option value="'Space Mono', monospace">Space Mono</option>
+                                <option value="'Inter', sans-serif">Inter</option>
+                                <option value="'Roboto', sans-serif">Roboto</option>
+                                <option value="'Outfit', sans-serif">Outfit</option>
+                                <option value="serif">Classic Serif</option>
+                                <option value="custom">Google Font...</option>
+                            </select>
+                            <input id="googleFontName" type="text" placeholder="Font Name (e.g. Lobster)"
+                                class="hidden bg-zinc-950 border border-zinc-800 text-[9px] rounded py-1 px-2 focus:border-white outline-none">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <button id="saveConfigBtn" data-i18n="save"
+                class="w-full bg-white text-black text-[10px] font-bold py-2 tracking-widest hover:bg-zinc-200 rounded transition-colors mt-auto">SAVE</button>
+        </div>
+    </div>
+    <input type="file" id="mp3Upload" accept="audio/mpeg" class="hidden">
+    <script>const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        let alarmAudio = null; // Global audio instance for MP3s
+
+        /**
+         * Ensures the AudioContext is resumed if it was suspended by the browser.
+         */
+        function ensureAudio() {
+            if (audioContext.state === 'suspended') audioContext.resume().catch(() => { });
+        }
+
+        /**
+         * Generates a tone using the Web Audio API.
+         * @param {Object} options - Tone configuration.
+         * @param {number} [options.freq=440] - Frequency in Hz.
+         * @param {string} [options.type='sine'] - Oscillator type ('sine', 'square', 'sawtooth', 'triangle').
+         * @param {number} [options.gain=0.2] - Maximum volume level.
+         * @param {number} [options.dur=0.2] - Duration in seconds.
+         * @param {number} [options.at] - Start time.
+         * @param {number} [options.endGain=0.001] - Final gain level for exponential ramp.
+         * @param {number} [options.attack=0.005] - Fade-in duration.
+         */
+        function tone({
+            freq = 440, type = 'sine', gain = 0.2, dur = 0.2, at = audioContext.currentTime, endGain = 0.001, attack = 0.005
+
+        }) {
+            const osc = audioContext.createOscillator();
+            const g = audioContext.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, at);
+            g.gain.setValueAtTime(0.0001, at);
+            g.gain.exponentialRampToValueAtTime(gain, at + attack);
+            g.gain.exponentialRampToValueAtTime(endGain, at + dur);
+            osc.connect(g);
+            g.connect(audioContext.destination);
+            osc.start(at);
+            osc.stop(at + dur + 0.02);
+        }
+
+        /**
+         * Collection of available alarm sounds.
+         */
+        const sounds = {
+            beep: () => tone({
+                freq: 800, type: 'sine', gain: 0.28, dur: 0.5
+
+            }),
+            chime: () => {
+                const now = audioContext.currentTime;
+
+                tone({
+                    freq: 523, dur: 0.45, at: now
+                });
+
+                tone({
+                    freq: 659, dur: 0.45, at: now + 0.14
+                });
+
+                tone({
+                    freq: 783, dur: 0.7, at: now + 0.28
+                });
+            }
+
+            ,
+            digital: () => {
+                const now = audioContext.currentTime;
+
+                for (let i = 0; i < 3; i++) tone({
+                    freq: 1200, type: 'square', dur: 0.11, at: now + i * 0.15
+                });
+            }
+
+            ,
+            gentle: () => {
+                const now = audioContext.currentTime;
+                const osc = audioContext.createOscillator();
+                const g = audioContext.createGain();
+                g.gain.setValueAtTime(0, now);
+                g.gain.linearRampToValueAtTime(0.2, now + 0.5);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 2);
+                osc.connect(g);
+                g.connect(audioContext.destination);
+                osc.start(now);
+                osc.stop(now + 2);
+            }
+
+            ,
+            urgent: () => {
+                const now = audioContext.currentTime;
+
+                for (let i = 0; i < 6; i++) tone({
+                    freq: i % 2 === 0 ? 880 : 1100, type: 'sawtooth', dur: 0.1, at: now + i * 0.15
+                });
+            }
+        }
+
+            ;
+
+        /**
+         * Updates the current time and date in the UI.
+         */
+        function updateClock() {
+            const now = new Date();
+            const is24h = config.timeFormat === '24';
+
+            const options = {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: !is24h
+            };
+
+            const formatter = new Intl.DateTimeFormat(currentLanguage, options);
+            const parts = formatter.formatToParts(now);
+
+            let html = "";
+            parts.forEach(part => {
+                if (part.type === 'dayPeriod') {
+                    // Calculate spacing based on position
+                    const spacing = parts.indexOf(part) === 0 ? 'mr-1' : 'ml-1';
+                    html += `<span class="text-xs align-baseline ${spacing} opacity-80 font-normal">${part.value}</span>`;
+                } else {
+                    html += part.value;
+                }
+            });
+
+            currentTimeText.innerHTML = html;
+
+            document.getElementById('currentDate').textContent = now.toLocaleDateString(currentLanguage, {
+                weekday: 'long', month: 'short', day: 'numeric'
+            }).toUpperCase();
+
+            // Check if alarm should trigger
+            if (activeAlarmTime && !isAlarming) {
+                const alarmParts = activeAlarmTime.split(':');
+
+                if (parseInt(alarmParts[0]) === now.getHours() && parseInt(alarmParts[1]) === now.getMinutes()) {
+                    triggerAlarm('ALARM');
+                    clearAlarm(); // Clear after triggering
+                }
+            }
+        }
+
+        let timerInterval,
+            alarmLoop,
+            isRunning = false,
+            isAlarming = false;
+        let timeLeft = 0,
+            totalTime = 0;
+        let activeAlarmTime = null;
+        let currentLanguage = 'en';
+
+        let config = {
+            lang: 'en',
+            bgColor: '#0a0a0a',
+            textColor: '#ffffff',
+            accentColor: '#ffffff',
+            font: "'Space Mono', monospace",
+            googleFont: '',
+            customSounds: [], // Array of {id, name, data}
+            timeFormat: '24'
+        }
+
+            ;
+
+        // UI Indicators & Views
+        const bodyElement = document.body;
+        const clockTabBtn = document.getElementById('clockTab');
+        const timerTabBtn = document.getElementById('timerTab');
+        const alarmTabBtn = document.getElementById('alarmTab');
+        const configTabBtn = document.getElementById('configTab');
+        const clockViewDiv = document.getElementById('clockView');
+        const timerViewDiv = document.getElementById('timerView');
+        const alarmViewDiv = document.getElementById('alarmView');
+        const configViewDiv = document.getElementById('configView');
+
+        const clockIndicator = document.getElementById('clockIndicator');
+        const timerIndicator = document.getElementById('timerIndicator');
+        const alarmIndicator = document.getElementById('alarmIndicator');
+        const clockIndicatorLabel = document.querySelector('.clock-indicator-label');
+
+        const timerDisplay = document.getElementById('timerDisplay');
+        const progressBar = document.getElementById('progressBar');
+        const statusText = document.getElementById('statusText');
+        const startBtn = document.getElementById('startBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const stopBtn = document.getElementById('stopAlarmBtn'); // Universal stop button in Timer tab
+        const timerInput = document.getElementById('timerInput');
+        const minInput = document.getElementById('minutesInput');
+        const secInput = document.getElementById('secondsInput');
+
+        // Alarm Elements
+        const alarmStatus = document.getElementById('alarmStatus');
+        const alarmHours = document.getElementById('alarmHours');
+        const alarmMinutes = document.getElementById('alarmMinutes');
+        const setAlarmBtn = document.getElementById('setAlarmBtn');
+        const clearAlarmBtn = document.getElementById('clearAlarmBtn');
+        const stopAlarmTabBtn = document.getElementById('stopAlarmTabBtn'); // Stop button in Alarm tab
+        const stopClockBtn = document.getElementById('stopClockBtn'); // Stop button in Clock tab
+        const currentTimeText = document.getElementById('currentTime');
+
+        // Config Elements
+        const langSelect = document.getElementById('langSelect');
+        const bgColorPicker = document.getElementById('bgColorPicker');
+        const textColorPicker = document.getElementById('textColorPicker');
+        const accentColorPicker = document.getElementById('accentColorPicker');
+        const fontSelect = document.getElementById('fontSelect');
+        const timeFormatSelect = document.getElementById('timeFormatSelect');
+        const googleFontNameInput = document.getElementById('googleFontName');
+        const mp3Upload = document.getElementById('mp3Upload');
+        const mp3NameText = document.getElementById('mp3Name');
+        const saveConfigBtn = document.getElementById('saveConfigBtn');
+
+        /**
+         * Applies translations to all elements with data-i18n attribute.
+         * @param {string} lang - The language code.
+         */
+        function applyTranslations(lang) {
+            currentLanguage = lang;
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+
+                if (translations[lang] && translations[lang][key]) {
+                    el.textContent = translations[lang][key];
+                }
+            });
+            updateIndicator();
+        }
+
+        /**
+         * Applies the configuration (colors, font, sound) to the UI.
+         * @param {Object} cfg - The config object.
+         */
+        function applyConfig(cfg) {
+            // Colors
+            document.documentElement.style.setProperty('--bg-color', cfg.bgColor);
+            document.documentElement.style.setProperty('--accent-color', cfg.accentColor);
+            document.documentElement.style.setProperty('--text-color', cfg.textColor || '#ffffff');
+
+            // Font
+            if (cfg.font === 'custom' && cfg.googleFont) {
+                const linkId = 'google-font-link';
+                let link = document.getElementById(linkId);
+
+                if (!link) {
+                    link = document.createElement('link');
+                    link.id = linkId;
+                    link.rel = 'stylesheet';
+                    document.head.appendChild(link);
+                }
+
+                link.href = `https://fonts.googleapis.com/css2?family=${cfg.googleFont.replace(/ /g, '+')}&display=swap`;
+                document.documentElement.style.setProperty('--font-main', `'${cfg.googleFont}', sans-serif`);
+            } else {
+                document.documentElement.style.setProperty('--font-main', cfg.font);
+            }
+
+            // MP3 Sound (Legacy migration or Array init)
+            // Ensure dropdowns are populated
+            updateSoundDropdowns();
+        }
+
+        function setAlarm() {
+            const h = alarmHours.value.padStart(2, '0');
+            const m = alarmMinutes.value.padStart(2, '0');
+
+            activeAlarmTime = `${h}:${m}`;
+            alarmStatus.textContent = `Alarm set for ${activeAlarmTime}`;
+            alarmStatus.classList.remove('text-zinc-600');
+            alarmStatus.classList.add('text-white');
+            updateIndicator();
+        }
+
+        /**
+         * Clears the active alarm.
+         */
+        function clearAlarm() {
+            activeAlarmTime = null;
+            alarmStatus.textContent = "No active alarm";
+            alarmStatus.classList.remove('text-white');
+            alarmStatus.classList.add('text-zinc-600');
+            updateIndicator();
+        }
+
+        /**
+         * Updates the visibility and label of the ringing bell indicator.
+         */
+        function updateIndicator() {
+            const hasTimer = isRunning;
+            const hasAlarm = ! !activeAlarmTime;
+
+            if (hasTimer || hasAlarm) {
+                const typeKey = hasTimer ? "timer" : "alarm";
+                const label = translations[currentLanguage][typeKey] || typeKey.toUpperCase();
+
+                clockIndicator.classList.remove('hidden');
+                timerIndicator.classList.remove('hidden');
+                alarmIndicator.classList.remove('hidden');
+
+                clockIndicatorLabel.textContent = label;
+            }
+
+            else {
+                clockIndicator.classList.add('hidden');
+                timerIndicator.classList.add('hidden');
+                alarmIndicator.classList.add('hidden');
+            }
+        }
+
+        setAlarmBtn.onclick = setAlarm;
+        clearAlarmBtn.onclick = clearAlarm;
+
+        /**
+         * Formats seconds into a MM:SS string.
+         * @param {number} s - Total seconds.
+         * @returns {string} Formatted time.
+         */
+        function format(s) {
+            const m = Math.floor(s / 60).toString().padStart(2, '0');
+            const sc = (s % 60).toString().padStart(2, '0');
+
+            return `${m}:${sc}`;
+        }
+
+        /**
+         * Updates the timer display and progress bar.
+         */
+        function updateDisplay() {
+            timerDisplay.textContent = format(timeLeft);
+            const pct = totalTime > 0 ? ((totalTime - timeLeft) / totalTime) * 100 : 0;
+
+            progressBar.style.width = `${pct}%`;
+        }
+
+        /**
+         * Starts the countdown timer.
+         */
+        function startTimer() {
+            ensureAudio();
+            if (isRunning) return;
+
+            if (timeLeft === 0) {
+                timeLeft = (parseInt(minInput.value) || 0) * 60 + (parseInt(secInput.value) || 0);
+                totalTime = timeLeft;
+            }
+
+            if (timeLeft <= 0) return;
+
+            isRunning = true;
+            statusText.textContent = "Running";
+            startBtn.classList.add('hidden');
+            pauseBtn.classList.remove('hidden');
+            timerInput.classList.add('opacity-50', 'pointer-events-none'); // Visually disable inputs
+            updateIndicator();
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                updateDisplay();
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    triggerAlarm('TIMER');
+                }
+            }
+
+                , 1000);
+        }
+
+        /**
+         * Pauses the active timer.
+         */
+        function pauseTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            statusText.textContent = "Paused";
+            startBtn.classList.remove('hidden');
+            pauseBtn.classList.add('hidden');
+            updateIndicator();
+        }
+
+
+        /**
+         * Triggers the alarm when the timer or alarm reaches zero/target.
+         * @param {string} type - The type of alert ('TIMER' or 'ALARM').
+         */
+        function triggerAlarm(type) {
+            isAlarming = true;
+            bodyElement.classList.add('alert-red');
+
+            // Update UI elements for Timer tab
+            statusText.textContent = `${type}!`;
+            stopBtn.classList.remove('hidden');
+            pauseBtn.classList.add('hidden');
+            timerDisplay.classList.add('text-red-500');
+            progressBar.classList.remove('bg-white');
+            progressBar.classList.add('bg-red-500');
+
+            // Update UI elements for Alarm tab
+            stopAlarmTabBtn.classList.remove('hidden');
+            setAlarmBtn.classList.add('hidden');
+
+            // Update UI elements for Clock tab
+            stopClockBtn.classList.remove('hidden');
+            currentTimeText.classList.add('text-red-500');
+            clockIndicatorLabel.textContent = translations[currentLanguage][type.toLowerCase()] || type;
+            clockIndicatorLabel.classList.add('text-red-200');
+
+            const soundID = (type === 'TIMER') ? document.getElementById('soundMode').value : document.getElementById('alarmSoundMode').value;
+
+            if (soundID.startsWith('custom_')) {
+                const soundObj = config.customSounds.find(s => s.id === soundID);
+                if (soundObj) {
+                    if (!alarmAudio) alarmAudio = new Audio(soundObj.data);
+                    else alarmAudio.src = soundObj.data;
+
+                    alarmAudio.loop = true;
+                    alarmAudio.play().catch(e => console.error("Playback failed", e));
+                }
+            } else {
+                const play = () => {
+                    if (sounds[soundID]) sounds[soundID]();
+                };
+                play();
+                alarmLoop = setInterval(play, 1500);
+            }
+
+            if (window.electronAPI) window.electronAPI.showNotification?.();
+        }
+
+        /**
+         * Stops the alarm sound and resets the UI state globally.
+         */
+        function stopAlarm() {
+            isAlarming = false;
+            clearInterval(alarmLoop);
+
+            if (alarmAudio) {
+                alarmAudio.pause();
+                alarmAudio.currentTime = 0;
+            }
+
+            bodyElement.classList.remove('alert-red');
+
+            // Reset States
+            isRunning = false;
+            activeAlarmTime = null;
+
+            // Reset Timer UI
+            stopBtn.classList.add('hidden');
+            startBtn.classList.remove('hidden');
+            pauseBtn.classList.add('hidden');
+            timerInput.classList.remove('opacity-50', 'pointer-events-none');
+            timerDisplay.classList.remove('text-red-500');
+            progressBar.classList.remove('bg-red-500');
+            progressBar.classList.add('bg-white');
+            statusText.textContent = "Ready";
+
+            // Reset Alarm UI
+            stopAlarmTabBtn.classList.add('hidden');
+            setAlarmBtn.classList.remove('hidden');
+            alarmStatus.textContent = "No active alarm";
+            alarmStatus.classList.remove('text-white');
+            alarmStatus.classList.add('text-zinc-600');
+
+            // Reset Clock UI
+            stopClockBtn.classList.add('hidden');
+            currentTimeText.classList.remove('text-red-500');
+            clockIndicatorLabel.classList.remove('text-red-200');
+
+            updateIndicator();
+        }
+
+        /**
+         * Resets the timer to its initial state.
+         */
+        function resetTimer() {
+            clearInterval(timerInterval);
+            stopAlarm();
+            timeLeft = 0;
+            totalTime = 0;
+            updateDisplay();
+        }
+
+        // Event Listeners
+        startBtn.onclick = startTimer;
+        pauseBtn.onclick = pauseTimer;
+        document.getElementById('resetBtn').onclick = resetTimer;
+        stopBtn.onclick = resetTimer; // Stopping the alarm also performs a visual reset
+        stopAlarmTabBtn.onclick = stopAlarm;
+        stopClockBtn.onclick = stopAlarm;
+
+        document.getElementById('previewBtn').onclick = () => {
+            ensureAudio();
+            const s = document.getElementById('soundMode').value;
+            if (s.startsWith('custom_')) {
+                const soundObj = config.customSounds.find(obj => obj.id === s);
+                if (soundObj) {
+                    if (alarmAudio) { alarmAudio.pause(); alarmAudio = null; }
+                    alarmAudio = new Audio(soundObj.data);
+                    alarmAudio.play().catch(e => console.error(e));
+                }
+            } else if (sounds[s]) sounds[s]();
+        };
+
+        document.getElementById('alarmPreviewBtn').onclick = () => {
+            ensureAudio();
+            const s = document.getElementById('alarmSoundMode').value;
+            if (s.startsWith('custom_')) {
+                const soundObj = config.customSounds.find(obj => obj.id === s);
+                if (soundObj) {
+                    if (alarmAudio) { alarmAudio.pause(); alarmAudio = null; }
+                    alarmAudio = new Audio(soundObj.data);
+                    alarmAudio.play().catch(e => console.error(e));
+                }
+            } else if (sounds[s]) sounds[s]();
+        };
+
+        document.querySelectorAll('.alarm-preset').forEach(btn => {
+            btn.onclick = () => {
+                alarmHours.value = btn.dataset.h;
+                alarmMinutes.value = btn.dataset.m;
+            }
+
+                ;
+        });
+
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.onclick = () => {
+                resetTimer();
+                const t = parseInt(btn.dataset.time);
+                minInput.value = Math.floor(t / 60);
+                secInput.value = t % 60;
+                timeLeft = t;
+                totalTime = t;
+                updateDisplay();
+                setTimeout(startTimer, 100);
+            }
+
+                ;
+        });
+
+        // Tabs Logic handled globally
+
+        /**
+         * Switches between Clock, Timer, and Alarm views.
+         * @param {string} view - The view to show ('clock', 'timer', or 'alarm').
+         */
+        function switchTab(view) {
+            // Hide all views
+            clockViewDiv.classList.add('hidden');
+            timerViewDiv.classList.add('hidden');
+            alarmViewDiv.classList.add('hidden');
+            configViewDiv.classList.add('hidden');
+
+            // Reset tab styles
+            clockTabBtn.classList.replace('tab-active', 'tab-inactive');
+            timerTabBtn.classList.replace('tab-active', 'tab-inactive');
+            alarmTabBtn.classList.replace('tab-active', 'tab-inactive');
+            configTabBtn.classList.replace('tab-active', 'tab-inactive');
+
+            if (view === 'clock') {
+                clockViewDiv.classList.remove('hidden');
+                clockTabBtn.classList.replace('tab-inactive', 'tab-active');
+            }
+
+            else if (view === 'timer') {
+                timerViewDiv.classList.remove('hidden');
+                timerTabBtn.classList.replace('tab-inactive', 'tab-active');
+            }
+
+            else if (view === 'alarm') {
+                alarmViewDiv.classList.remove('hidden');
+                alarmTabBtn.classList.replace('tab-inactive', 'tab-active');
+            }
+
+            else if (view === 'config') {
+                configViewDiv.classList.remove('hidden');
+                configTabBtn.classList.replace('tab-inactive', 'tab-active');
+            }
+        }
+
+        clockTabBtn.onclick = () => switchTab('clock');
+        timerTabBtn.onclick = () => switchTab('timer');
+        alarmTabBtn.onclick = () => switchTab('alarm');
+        configTabBtn.onclick = () => switchTab('config');
+
+        // Config Event Listeners
+        fontSelect.onchange = () => {
+            googleFontNameInput.classList.toggle('hidden', fontSelect.value !== 'custom');
+        }
+
+            ;
+
+        mp3Upload.onchange = (e) => {
+            const file = e.target.files[0];
+
+            if (file) {
+                // Formatting feedback handled by list update
+
+                const reader = new FileReader();
+
+                reader.onload = (event) => {
+                    const newSound = {
+                        id: 'custom_' + Date.now(),
+                        name: file.name,
+                        data: event.target.result
+                    };
+
+                    config.customSounds.push(newSound);
+
+                    renderSoundList();
+                    updateSoundDropdowns();
+
+                }
+                reader.readAsDataURL(file);
+                // Clear the input value so the same file can be selected again if needed
+                e.target.value = '';
+            }
+        };
+
+        function renderSoundList() {
+            // Render to BOTH container (Timer and Alarm tabs)
+            const containers = [
+                document.getElementById('soundListTimer'),
+                document.getElementById('soundListAlarm')
+            ];
+
+            containers.forEach(listContainer => {
+                if (!listContainer) return;
+                listContainer.innerHTML = '';
+
+                config.customSounds.forEach(sound => {
+                    const div = document.createElement('div');
+                    div.className = 'bg-zinc-900 border border-zinc-800 rounded px-2 py-1 flex justify-between items-center text-[9px] text-zinc-300 mb-1';
+
+                    const nameSpan = document.createElement('span');
+                    nameSpan.className = 'truncate max-w-[100px]';
+                    nameSpan.textContent = sound.name;
+
+                    const delBtn = document.createElement('button');
+                    delBtn.textContent = '×';
+                    delBtn.className = 'ml-2 text-zinc-500 hover:text-red-400 font-bold px-1 no-drag';
+                    delBtn.onclick = () => deleteSound(sound.id);
+
+                    div.appendChild(nameSpan);
+                    div.appendChild(delBtn);
+                    listContainer.appendChild(div);
+                });
+            });
+        }
+
+        function deleteSound(id) {
+            config.customSounds = config.customSounds.filter(s => s.id !== id);
+            renderSoundList();
+            updateSoundDropdowns();
+            // Revert dropdowns if the deleted sound was selected
+            const soundMode = document.getElementById('soundMode');
+            if (soundMode.value === id) soundMode.value = 'beep';
+
+            const alarmMode = document.getElementById('alarmSoundMode');
+            if (alarmMode.value === id) alarmMode.value = 'beep';
+        }
+
+        function updateSoundDropdowns() {
+            const dropdowns = [document.getElementById('soundMode'), document.getElementById('alarmSoundMode')];
+
+            dropdowns.forEach(select => {
+                // Remove existing custom options
+                Array.from(select.options).forEach(opt => {
+                    if (opt.value.startsWith('custom_')) opt.remove();
+                });
+
+                // Add current custom sounds
+                config.customSounds.forEach(sound => {
+                    const opt = document.createElement('option');
+                    opt.value = sound.id;
+                    opt.textContent = sound.name;
+                    select.appendChild(opt);
+                });
+            });
+        }
+
+
+        saveConfigBtn.onclick = () => {
+            // Give immediate feedback
+            const originalText = saveConfigBtn.textContent;
+            saveConfigBtn.textContent = "SAVED!";
+            setTimeout(() => {
+                saveConfigBtn.textContent = originalText;
+            }, 1000);
+
+            config.lang = langSelect.value;
+            config.bgColor = bgColorPicker.value;
+            config.textColor = textColorPicker.value;
+            config.accentColor = accentColorPicker.value;
+            config.font = fontSelect.value === 'custom' ? 'custom' : fontSelect.value;
+            config.googleFont = googleFontNameInput.value;
+            config.timeFormat = timeFormatSelect.value;
+
+            applyTranslations(config.lang);
+            applyConfig(config);
+            localStorage.setItem('clockConfig', JSON.stringify(config));
+        }
+
+        function loadConfig() {
+            const saved = localStorage.getItem('clockConfig');
+
+            if (saved) {
+                try {
+                    config = JSON.parse(saved);
+                    langSelect.value = config.lang;
+                    bgColorPicker.value = config.bgColor;
+                    textColorPicker.value = config.textColor || '#ffffff';
+                    accentColorPicker.value = config.accentColor;
+                    timeFormatSelect.value = config.timeFormat || '24';
+                    fontSelect.value = config.font === 'custom' ? 'custom' : config.font;
+
+                    if (config.font === 'custom') {
+                        googleFontNameInput.classList.remove('hidden');
+                        googleFontNameInput.value = config.googleFont;
+                    }
+
+                    config.customSounds = config.customSounds || [];
+
+                    // Migration: Convert single customSound to array if exists
+                    if (config.customSound && config.customSounds.length === 0) {
+                        config.customSounds.push({
+                            id: 'custom_' + Date.now(),
+                            name: config.customSoundName || 'Legacy Sound',
+                            data: config.customSound
+                        });
+                        delete config.customSound;
+                        delete config.customSoundName;
+                    }
+
+                    // Rendering
+                    renderSoundList();
+                    updateSoundDropdowns();
+
+                    applyTranslations(config.lang);
+                    applyConfig(config);
+                }
+
+                catch (e) {
+                    console.error("Error loading config", e);
+                }
+            }
+
+            else {
+                applyTranslations('en');
+            }
+        }
+
+        // Initialization
+        setInterval(updateClock, 1000);
+        updateClock();
+        loadConfig();
+        loadConfig();
+    </script>
+</body>
+
+</html>
