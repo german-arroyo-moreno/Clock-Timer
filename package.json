@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Elegant Clock & Timer Application",
   "main": "main.js",
-  "homepage": "https://github.com/tuusuario/clock-app",
+  "homepage": "https://github.com/german-arroyo-moreno/Clock-Timer.git",
   "scripts": {
     "start": "electron . --no-sandbox",
     "dev": "electron . --enable-logging --no-sandbox",
