@@ -2,7 +2,7 @@
 
 An elegant, premium clock and timer application built with Electron, Tailwind CSS, and vanilla JavaScript. Featuring a "Space Mono" aesthetic, deep UI customization, and robust multilingual support.
 
-![Clock View](/home/german/.gemini/antigravity/brain/f80ad5a9-699c-4e54-9032-abce20f9fb3a/clock_12h_colors.png)
+![Clock View](https://raw.githubusercontent.com/german-arroyo-moreno/Clock-Timer/refs/heads/main/docs/screenshot.png)
 
 ## Features
 
